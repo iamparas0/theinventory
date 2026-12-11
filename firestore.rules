@@ -1,0 +1,322 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email.size() >= 3
+        && request.auth.token.email.size() <= 160
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'pearsparas@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isBoundedString(data.email, 3, 160)
+        && isBoundedString(data.displayName, 1, 120)
+        && data.role in ['admin', 'user']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDocumentSheet(data) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'name', 'kind', 'bannerTitle', 'themeId',
+          'autoCalcScope', 'autoCalcBalance', 'showWatermark', 'watermarkText',
+          'metadata', 'columnLabels', 'rows', 'leftSignatory', 'rightSignatory',
+          'updatedAt', 'updatedByUid', 'serverUpdatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'name', 'kind', 'bannerTitle', 'themeId',
+          'autoCalcScope', 'autoCalcBalance', 'showWatermark', 'watermarkText',
+          'metadata', 'columnLabels', 'rows', 'leftSignatory', 'rightSignatory',
+          'updatedAt', 'updatedByUid', 'serverUpdatedAt'
+        ])
+        && isValidId(data.id)
+        && data.workspaceId == 'default'
+        && isBoundedString(data.name, 1, 160)
+        && data.kind in ['inventory', 'certificate']
+        && isBoundedString(data.bannerTitle, 1, 240)
+        && data.themeId in ['bharatnet-teal', 'executive-navy', 'emerald-audit', 'slate-mono']
+        && data.autoCalcScope is bool
+        && data.autoCalcBalance is bool
+        && data.showWatermark is bool
+        && isBoundedString(data.watermarkText, 0, 60)
+        && data.metadata is map
+        && data.columnLabels is map
+        && data.rows is list
+        && data.rows.size() <= 200
+        && (data.rows.size() == 0 || data.rows[0] is map)
+        && data.leftSignatory is map
+        && data.rightSignatory is map
+        && isBoundedString(data.updatedAt, 1, 64)
+        && isValidId(data.updatedByUid)
+        && data.serverUpdatedAt is timestamp;
+    }
+
+    function isValidSiteChangeLog(data) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'siteKey', 'siteLabel', 'sheetId', 'sheetName',
+          'category', 'summary', 'detail', 'actorUid', 'actorEmail', 'timestamp', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'siteKey', 'siteLabel', 'sheetId', 'sheetName',
+          'category', 'summary', 'detail', 'actorUid', 'actorEmail', 'timestamp', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.workspaceId == 'default'
+        && isBoundedString(data.siteKey, 1, 128)
+        && isBoundedString(data.siteLabel, 1, 160)
+        && isBoundedString(data.sheetId, 0, 128)
+        && isBoundedString(data.sheetName, 0, 160)
+        && data.category in [
+          'site-created', 'sheet-created', 'sheet-updated', 'cell-edited',
+          'serial-scanned', 'signature-updated', 'import', 'sheet-deleted', 'note'
+        ]
+        && isBoundedString(data.summary, 1, 500)
+        && isBoundedString(data.detail, 0, 500)
+        && isValidId(data.actorUid)
+        && isBoundedString(data.actorEmail, 3, 160)
+        && isBoundedString(data.timestamp, 1, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEditRequest(data) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'siteKey', 'siteLabel', 'sheetId', 'sheetName',
+          'requestType', 'rowId', 'srNo', 'itemDescription', 'proposedPatch',
+          'previousSnapshot', 'reason', 'status', 'requestedByUid',
+          'requestedByEmail', 'requestedByName', 'reviewedByUid',
+          'reviewedByEmail', 'reviewNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'siteKey', 'siteLabel', 'sheetId', 'sheetName',
+          'requestType', 'rowId', 'srNo', 'itemDescription', 'proposedPatch',
+          'previousSnapshot', 'reason', 'status', 'requestedByUid',
+          'requestedByEmail', 'requestedByName', 'reviewedByUid',
+          'reviewedByEmail', 'reviewNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.workspaceId == 'default'
+        && isBoundedString(data.siteKey, 1, 128)
+        && isBoundedString(data.siteLabel, 1, 160)
+        && isValidId(data.sheetId)
+        && isBoundedString(data.sheetName, 1, 160)
+        && data.requestType in ['row-edit', 'add-row', 'serial-scan', 'site-note', 'sheet-meta']
+        && isBoundedString(data.rowId, 0, 128)
+        && isBoundedString(data.srNo, 0, 40)
+        && isBoundedString(data.itemDescription, 0, 500)
+        && data.proposedPatch is map
+        && data.proposedPatch.keys().size() <= 20
+        && data.previousSnapshot is map
+        && data.previousSnapshot.keys().size() <= 20
+        && isBoundedString(data.reason, 1, 500)
+        && data.status in ['pending', 'approved', 'rejected']
+        && isValidId(data.requestedByUid)
+        && isBoundedString(data.requestedByEmail, 3, 160)
+        && isBoundedString(data.requestedByName, 1, 120)
+        && isBoundedString(data.reviewedByUid, 0, 128)
+        && isBoundedString(data.reviewedByEmail, 0, 160)
+        && isBoundedString(data.reviewNote, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Match Rules ---
+
+    // 1. User Profiles & Roles (PII isolated to owner + Admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrapAdmin() && incoming().role == 'admin') ||
+          (!isBootstrapAdmin() && incoming().role == 'user')
+        );
+
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Admin can update role or displayName
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'updatedAt'])
+            && (existing().email != 'pearsparas@gmail.com' || incoming().role == 'admin')
+          ) ||
+          // Tier 2: Owner can update displayName only (cannot escalate role)
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId)
+        && isAdmin()
+        && existing().email != 'pearsparas@gmail.com';
+    }
+
+    // 2. Shared Inventory & Certificate Sheets (View-only for Users, Write for Admin)
+    match /sheets/{sheetId} {
+      allow get: if isValidId(sheetId) && isVerifiedUser() && existing().workspaceId == 'default';
+      allow list: if isVerifiedUser() && resource.data.workspaceId == 'default';
+
+      allow create: if isValidId(sheetId)
+        && isAdmin()
+        && isValidDocumentSheet(incoming())
+        && incoming().id == sheetId
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().serverUpdatedAt == request.time;
+
+      allow update: if isValidId(sheetId)
+        && isAdmin()
+        && isValidDocumentSheet(incoming())
+        && incoming().id == existing().id
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().serverUpdatedAt == request.time;
+
+      allow delete: if isValidId(sheetId) && isAdmin();
+    }
+
+    // 3. Site Change History Logs (View-only for Users, Write for Admin)
+    match /siteChangeLogs/{logId} {
+      allow get: if isValidId(logId) && isVerifiedUser() && existing().workspaceId == 'default';
+      allow list: if isVerifiedUser() && resource.data.workspaceId == 'default';
+
+      allow create: if isValidId(logId)
+        && isAdmin()
+        && isValidSiteChangeLog(incoming())
+        && incoming().id == logId
+        && incoming().actorUid == request.auth.uid
+        && incoming().actorEmail == request.auth.token.email
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // 4. Edit Requests (Users raise & view own requests; Admin views, approves, or rejects all)
+    match /editRequests/{requestId} {
+      allow get: if isValidId(requestId)
+        && isVerifiedUser()
+        && (isAdmin() || existing().requestedByUid == request.auth.uid);
+
+      allow list: if isVerifiedUser()
+        && (isAdmin() || resource.data.requestedByUid == request.auth.uid);
+
+      allow create: if isValidId(requestId)
+        && isVerifiedUser()
+        && isValidEditRequest(incoming())
+        && incoming().id == requestId
+        && incoming().requestedByUid == request.auth.uid
+        && incoming().requestedByEmail == request.auth.token.email
+        && incoming().status == 'pending'
+        && incoming().reviewedByUid == ''
+        && incoming().reviewedByEmail == ''
+        && incoming().reviewNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/sheets/$(incoming().sheetId));
+
+      allow update: if isValidId(requestId)
+        && isVerifiedUser()
+        && isValidEditRequest(incoming())
+        && incoming().id == existing().id
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().siteKey == existing().siteKey
+        && incoming().siteLabel == existing().siteLabel
+        && incoming().sheetId == existing().sheetId
+        && incoming().sheetName == existing().sheetName
+        && incoming().requestType == existing().requestType
+        && incoming().rowId == existing().rowId
+        && incoming().srNo == existing().srNo
+        && incoming().itemDescription == existing().itemDescription
+        && incoming().proposedPatch == existing().proposedPatch
+        && incoming().previousSnapshot == existing().previousSnapshot
+        && incoming().reason == existing().reason
+        && incoming().requestedByUid == existing().requestedByUid
+        && incoming().requestedByEmail == existing().requestedByEmail
+        && incoming().requestedByName == existing().requestedByName
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Admin approves or rejects a pending request (Terminal State Lock)
+          (
+            isAdmin()
+            && existing().status == 'pending'
+            && incoming().status in ['approved', 'rejected']
+            && incoming().reviewedByUid == request.auth.uid
+            && incoming().reviewedByEmail == request.auth.token.email
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'reviewedByUid', 'reviewedByEmail', 'reviewNote', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(requestId)
+        && isVerifiedUser()
+        && (
+          isAdmin() ||
+          (existing().requestedByUid == request.auth.uid && existing().status == 'pending')
+        );
+    }
+  }
+}

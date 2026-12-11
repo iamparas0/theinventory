@@ -1,0 +1,6 @@
+{
+  "name": "InfraSheet Studio",
+  "description": "Modern inventory sheet and certificate manager with Excel import/export and multi-format export to XLSX, PDF, PNG/JPG, SVG, CSV, HTML, and JSON.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

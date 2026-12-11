@@ -1,0 +1,351 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and RBAC role assignment (admin or user).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "user"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "DocumentSheetRecord": {
+      "title": "DocumentSheetRecord",
+      "description": "Inventory sheet or site acceptance/handover certificate managed by the Admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "enum": ["default"]
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["inventory", "certificate"]
+        },
+        "bannerTitle": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "themeId": {
+          "type": "string",
+          "enum": ["bharatnet-teal", "executive-navy", "emerald-audit", "slate-mono"]
+        },
+        "autoCalcScope": {
+          "type": "boolean"
+        },
+        "autoCalcBalance": {
+          "type": "boolean"
+        },
+        "showWatermark": {
+          "type": "boolean"
+        },
+        "watermarkText": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "metadata": {
+          "type": "object"
+        },
+        "columnLabels": {
+          "type": "object"
+        },
+        "rows": {
+          "type": "array"
+        },
+        "leftSignatory": {
+          "type": "object"
+        },
+        "rightSignatory": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "serverUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "workspaceId",
+        "name",
+        "kind",
+        "bannerTitle",
+        "themeId",
+        "autoCalcScope",
+        "autoCalcBalance",
+        "showWatermark",
+        "watermarkText",
+        "metadata",
+        "columnLabels",
+        "rows",
+        "leftSignatory",
+        "rightSignatory",
+        "updatedAt",
+        "updatedByUid",
+        "serverUpdatedAt"
+      ]
+    },
+    "SiteChangeLogRecord": {
+      "title": "SiteChangeLogRecord",
+      "description": "Audit trail entry capturing site, sheet, cell, serial, or approved edit-request updates.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "enum": ["default"]
+        },
+        "siteKey": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "siteLabel": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "sheetId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sheetName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "site-created",
+            "sheet-created",
+            "sheet-updated",
+            "cell-edited",
+            "serial-scanned",
+            "signature-updated",
+            "import",
+            "sheet-deleted",
+            "note"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "actorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "actorEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "workspaceId",
+        "siteKey",
+        "siteLabel",
+        "sheetId",
+        "sheetName",
+        "category",
+        "summary",
+        "detail",
+        "actorUid",
+        "actorEmail",
+        "timestamp",
+        "createdAt"
+      ]
+    },
+    "EditRequestRecord": {
+      "title": "EditRequestRecord",
+      "description": "Structured edit request raised by a team user for Admin review and approval.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "enum": ["default"]
+        },
+        "siteKey": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "siteLabel": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "sheetId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sheetName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "requestType": {
+          "type": "string",
+          "enum": ["row-edit", "add-row", "serial-scan", "site-note", "sheet-meta"]
+        },
+        "rowId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "srNo": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "itemDescription": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "proposedPatch": {
+          "type": "object"
+        },
+        "previousSnapshot": {
+          "type": "object"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "requestedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "requestedByEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "requestedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "reviewedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reviewedByEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "reviewNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "workspaceId",
+        "siteKey",
+        "siteLabel",
+        "sheetId",
+        "sheetName",
+        "requestType",
+        "rowId",
+        "srNo",
+        "itemDescription",
+        "proposedPatch",
+        "previousSnapshot",
+        "reason",
+        "status",
+        "requestedByUid",
+        "requestedByEmail",
+        "requestedByName",
+        "reviewedByUid",
+        "reviewedByEmail",
+        "reviewNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles storing verified identity and two-level RBAC role (admin or user)."
+    },
+    "/sheets/{sheetId}": {
+      "schema": { "$ref": "#/entities/DocumentSheetRecord" },
+      "description": "Shared inventory sheets and certificates; readable by verified users, writable only by Admin."
+    },
+    "/siteChangeLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SiteChangeLogRecord" },
+      "description": "Chronological site audit logs; readable by verified users, writable only by Admin."
+    },
+    "/editRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/EditRequestRecord" },
+      "description": "Edit requests raised by team users for Admin approval or rejection."
+    }
+  }
+}
